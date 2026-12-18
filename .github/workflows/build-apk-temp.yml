@@ -1,8 +1,6 @@
-name: Build APK
+name: Temporary APK build
 on:
-  workflow_dispatch:
-  push:
-    branches: [ copilot/build-apk-20261218 ]
+  workflow_dispatch: {}
 
 jobs:
   build:
@@ -12,6 +10,8 @@ jobs:
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: copilot/build-apk-20261218
 
       - uses: actions/setup-java@v4
         with:
