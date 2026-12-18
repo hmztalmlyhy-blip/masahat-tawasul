@@ -1,0 +1,1285 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="mint" data-mode="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1b1e1d">
+  <meta http-equiv="Permissions-Policy" content="microphone=(self)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="description" content="مساحة تواصل تتيح الكتابة وتحويل الكلام إلى نص وقراءة الرسائل صوتيًا.">
+  <title>مساحة التواصل</title>
+  <script src="native-bridge.js"></script>
+  <script>
+    // Apply the saved look before first paint to avoid a flash of the wrong mode.
+    try {
+      var m = localStorage.getItem("masahat-mode");
+      if (m === "light" || m === "dark") document.documentElement.dataset.mode = m;
+      var t = localStorage.getItem("masahat-theme");
+      if (t && /^[a-z]+$/.test(t)) document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="social.css">
+  <link rel="stylesheet" href="translate.css">
+  <style>
+:root {
+  /* Accent palette: bright value for dark mode (-d), deeper value for light mode (-l). */
+  --mint-d: #34c791;  --mint-l: #12946a;
+  --iris-d: #a592f0;  --iris-l: #5941b8;
+  --ocean-d: #6aa8ee; --ocean-l: #225fa7;
+  --teal-d: #3fc9bb;  --teal-l: #086c63;
+  --leaf-d: #82cb82;  --leaf-l: #356835;
+  --rose-d: #ee86b3;  --rose-l: #9b3563;
+  --amber-d: #e6ab55; --amber-l: #895011;
+  --coral-d: #f28d7e; --coral-l: #a14337;
+  --slate-d: #9fb3cd; --slate-l: #48586f;
+  --accent-d: var(--mint-d);
+  --accent-l: var(--mint-l);
+  --accent: var(--accent-d);
+  --on-accent: #08241a;
+  --canvas: #1b1e1d;
+  --surface: #262a29;
+  --raised: #2e3332;
+  --ink: #f1f5f3;
+  --muted: #9aa6a2;
+  --line: #383e3c;
+  --danger: #ff8a7a;
+  --wash: color-mix(in srgb, var(--accent) 15%, var(--surface));
+  --shell: 1080px;
+  --message-size: 15px;
+  color-scheme: dark;
+  font-family: "IBM Plex Sans Arabic", Tahoma, sans-serif;
+}
+:root[data-mode="light"] {
+  --accent: var(--accent-l);
+  --on-accent: #fff;
+  --canvas: #eef3f1;
+  --surface: #fff;
+  --raised: #f3f7f5;
+  --ink: #17201d;
+  --muted: #5a6762;
+  --line: #dde6e2;
+  --danger: #b3382a;
+  color-scheme: light;
+}
+:root[data-theme="mint"]  { --accent-d: var(--mint-d);  --accent-l: var(--mint-l); }
+:root[data-theme="iris"]  { --accent-d: var(--iris-d);  --accent-l: var(--iris-l); }
+:root[data-theme="ocean"] { --accent-d: var(--ocean-d); --accent-l: var(--ocean-l); }
+:root[data-theme="teal"]  { --accent-d: var(--teal-d);  --accent-l: var(--teal-l); }
+:root[data-theme="leaf"]  { --accent-d: var(--leaf-d);  --accent-l: var(--leaf-l); }
+:root[data-theme="rose"]  { --accent-d: var(--rose-d);  --accent-l: var(--rose-l); }
+:root[data-theme="amber"] { --accent-d: var(--amber-d); --accent-l: var(--amber-l); }
+:root[data-theme="coral"] { --accent-d: var(--coral-d); --accent-l: var(--coral-l); }
+:root[data-theme="slate"] { --accent-d: var(--slate-d); --accent-l: var(--slate-l); }
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-width: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--canvas); color: var(--ink); }
+button, input, select { color: inherit; font: inherit; }
+button { cursor: pointer; }
+button, input, select { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+h1, h2, p { margin: 0; }
+.icon-library { position: absolute; width: 0; height: 0; overflow: hidden; }
+.icon { width: 22px; height: 22px; flex: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.shell { width: min(var(--shell), calc(100% - 32px)); margin-inline: auto; }
+.muted { color: var(--muted); font-size: .875rem; line-height: 1.65; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---- Top bar: brand + connection status pill ---- */
+.topbar { background: transparent; }
+.topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; }
+.brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.brand-mark { display: grid; flex: none; width: 42px; height: 42px; place-items: center; border-radius: 14px; background: var(--accent); color: var(--on-accent); }
+.brand-mark .icon { width: 24px; height: 24px; stroke-width: 2; }
+.brand-name { font-size: 1.0625rem; font-weight: 700; line-height: 1.25; }
+.brand-caption { color: var(--muted); font-size: .75rem; margin-top: 3px; line-height: 1.25; }
+.net-pill { display: inline-flex; flex: none; align-items: center; gap: 7px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 30px; background: var(--surface); color: var(--ink); font-size: .6875rem; font-weight: 700; letter-spacing: .02em; }
+.net-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.signal { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+.signal i { width: 3px; border-radius: 1px; background: var(--accent); }
+.signal i:nth-child(1) { height: 4px; } .signal i:nth-child(2) { height: 7px; } .signal i:nth-child(3) { height: 11px; }
+.net-pill.off .dot, .net-pill.off .signal i { background: var(--danger); }
+.net-pill.off .signal i:nth-child(n+2) { opacity: .3; }
+
+/* ---- Page heading (centered, like the app screens in the design) ---- */
+.workspace { flex: 1 0 auto; padding-block: 6px 28px; }
+.page-head { display: grid; justify-items: center; gap: 6px; padding: 8px 0 20px; text-align: center; }
+.eyebrow { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 30px; background: var(--wash); color: var(--accent); font-size: .75rem; font-weight: 700; }
+.eyebrow > :first-child { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.page-head h1 { font-size: clamp(1.5rem, 5vw, 2.1rem); font-weight: 700; line-height: 1.3; }
+.page-head p { max-width: 36ch; color: var(--muted); font-size: .9375rem; line-height: 1.65; }
+
+.workspace-grid { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); gap: 16px; align-items: start; animation: enter .2s ease-out; }
+@keyframes enter { from { opacity: .55; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.panel, .action-card { border: 1px solid var(--line); border-radius: 22px; background: var(--surface); }
+.conversation { display: flex; flex-direction: column; min-width: 0; }
+.panel-heading { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.panel-heading h2, .actions h2 { font-size: 1rem; font-weight: 700; }
+.icon-tile { display: grid; flex: none; width: 42px; height: 42px; place-items: center; border-radius: 14px; background: var(--wash); color: var(--accent); }
+.icon-tile.neutral { background: var(--raised); color: var(--muted); }
+.icon-tile .icon { width: 20px; height: 20px; }
+.panel-heading .icon-tile { width: 36px; height: 36px; border-radius: 12px; }
+.message-log { display: flex; flex-direction: column; gap: 10px; height: clamp(230px, 34vh, 380px); overflow: auto; overscroll-behavior: contain; padding: 16px; }
+.empty { margin: auto; color: var(--muted); font-size: .875rem; text-align: center; }
+.empty-emblem { position: relative; display: grid; place-items: center; width: 65px; height: 65px; margin: 0 auto 14px; border-radius: 22px; background: var(--wash); color: var(--accent); }
+.empty-emblem::after { content: ""; position: absolute; inset: -6px; border: 1px dashed color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 26px; pointer-events: none; }
+.empty-emblem .icon { width: 29px; height: 29px; stroke-width: 1.5; }
+.empty-title { color: var(--ink); font-size: 1.0625rem; font-weight: 700; margin-bottom: 3px; }
+.message { align-self: flex-start; min-width: 86px; max-width: min(87%, 490px); padding: 10px 14px; border-radius: 16px; border-start-start-radius: 5px; background: var(--raised); }
+.message.second { align-self: flex-end; border-start-start-radius: 16px; border-start-end-radius: 5px; background: var(--wash); }
+.message-label { display: block; margin-bottom: 2px; color: var(--accent); font-size: .75rem; font-weight: 700; }
+.message-text { display: block; font-size: var(--message-size); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.composer { display: flex; gap: 9px; padding: 12px 14px 14px; border-top: 1px solid var(--line); }
+.composer input { flex: 1; width: 0; min-width: 0; min-height: 48px; padding: 0 16px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--canvas); }
+.composer input:focus { outline: 0; border-color: var(--accent); }
+.composer input::placeholder { color: var(--muted); opacity: 1; }
+.primary, .secondary { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid transparent; border-radius: 14px; padding-inline: 18px; font-weight: 700; transition: background-color .16s, transform .16s; }
+.primary { background: var(--accent); color: var(--on-accent); }
+.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+.primary:active, .secondary:active { transform: scale(.98); }
+.primary .icon { width: 17px; height: 17px; }
+[dir="rtl"] .send-icon { transform: scaleX(-1); }
+.secondary { background: transparent; border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); color: var(--accent); }
+.secondary:hover { background: var(--wash); }
+.secondary:disabled { opacity: .65; cursor: wait; }
+
+/* ---- Action rows (list style, like the "Sounds" list) ---- */
+.actions { display: grid; gap: 10px; min-width: 0; }
+.actions h2 { margin: 3px 2px 1px; }
+.action-card { width: 100%; min-height: 72px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: start; transition: border-color .16s, transform .16s, background-color .16s; }
+.action-card:hover, .action-card[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: var(--wash); }
+.action-card[aria-pressed="true"] .icon-tile { background: var(--accent); color: var(--on-accent); }
+.action-card:active { transform: translateY(1px); }
+.action-card .grow { flex: 1; min-width: 0; }
+.action-card strong, .action-card small { display: block; }
+.action-card strong { font-size: .9375rem; line-height: 1.45; }
+.action-card small { color: var(--muted); font-size: .8125rem; margin-top: 2px; line-height: 1.4; }
+.chev { width: 18px; height: 18px; color: var(--muted); }
+[dir="rtl"] .chev { transform: scaleX(-1); }
+.info-note { color: var(--muted); display: flex; align-items: start; gap: 7px; margin: 5px 3px; font-size: .8125rem; line-height: 1.55; }
+.info-note .icon { width: 15px; height: 15px; margin-top: 2px; }
+
+/* ---- Speech screen: ring orb + waveform (like the "Listening…" screen) ---- */
+.mic-content { display: grid; justify-items: center; align-content: center; min-height: 330px; text-align: center; padding: 26px 16px; }
+.mic-orb { position: relative; display: grid; place-items: center; width: 208px; height: 208px; margin-bottom: 14px; }
+.ring { position: absolute; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(var(--accent) 0 80deg, transparent 80deg 100deg, var(--accent) 100deg 200deg, transparent 200deg 225deg, var(--accent) 225deg 330deg, transparent 330deg 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 14px), #000 calc(100% - 13px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 14px), #000 calc(100% - 13px)); }
+.ring.r1 { inset: 0; opacity: .22; }
+.ring.r2 { inset: 22px; opacity: .38; }
+.ring.r3 { inset: 44px; opacity: .6; }
+.listening .ring.r1 { animation: spin 9s linear infinite; }
+.listening .ring.r2 { animation: spin 6s linear infinite reverse; }
+.listening .ring.r3 { animation: spin 4s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.mic-button { position: relative; display: grid; place-items: center; width: 88px; height: 88px; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.mic-button .icon { width: 34px; height: 34px; }
+.mic-button[aria-pressed="true"] { animation: pulse 1.4s ease-out infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 26px transparent; } }
+.wave { display: flex; align-items: center; justify-content: center; gap: 3px; height: 40px; margin-bottom: 12px; }
+.wave i { width: 3px; height: var(--h); border-radius: 2px; background: var(--accent); opacity: .5; transform-origin: center; }
+.listening .wave i { opacity: .95; animation: wave 1s ease-in-out infinite; animation-delay: var(--d); }
+@keyframes wave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+.mic-title { font-size: 1.0625rem; font-weight: 700; margin-bottom: 4px; }
+.transcript { margin-top: 12px; max-width: 100%; overflow-wrap: anywhere; background: var(--raised); border-radius: 12px; padding: 8px 14px; }
+.speech-options { display: grid; gap: 8px; padding: 14px; }
+.speech-options label { font-size: .875rem; font-weight: 600; }
+.speech-options .secondary { margin-top: 2px; }
+.test-status:empty { display: none; }
+select { min-height: 44px; min-width: 0; padding: 4px 10px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--canvas); }
+.speakers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px 14px 0; }
+.speaker { min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 6px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--canvas); color: var(--muted); font-size: .875rem; font-weight: 600; }
+.speaker[aria-pressed="true"] { background: var(--wash); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.speaker .icon { width: 17px; height: 17px; }
+.pair-log { height: clamp(190px, 28vh, 330px); }
+
+/* ---- Floating bottom navigation with raised round center button ---- */
+.bottom-bar { position: sticky; bottom: 0; z-index: 2; display: grid; place-items: center; padding: 30px 14px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--canvas) 62%, transparent); pointer-events: none; }
+.navigation { pointer-events: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; gap: 2px; width: min(100%, 480px); padding: 8px 6px 7px; border: 1px solid var(--line); border-radius: 28px; background: var(--surface); box-shadow: 0 12px 30px -14px rgb(0 0 0 / 60%); }
+.nav-button { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; min-height: 50px; border: 0; border-radius: 14px; padding: 4px 0; color: var(--muted); background: transparent; font-size: .6875rem; line-height: 1.2; font-weight: 600; transition: color .16s; }
+.nav-button:hover { color: var(--ink); }
+.nav-button[aria-current="page"], .nav-button[aria-expanded="true"] { color: var(--accent); }
+.nav-button .icon { width: 22px; height: 22px; }
+.nav-button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-center { position: relative; }
+.nav-center .orb { display: grid; place-items: center; width: 60px; height: 60px; margin-top: -34px; border-radius: 50%; background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 6px var(--surface), 0 10px 20px -8px color-mix(in srgb, var(--accent) 75%, transparent); }
+.nav-center .orb .icon { width: 26px; height: 26px; }
+.nav-center[aria-current="page"] .orb { box-shadow: 0 0 0 6px var(--surface), 0 0 0 9px color-mix(in srgb, var(--accent) 35%, transparent); }
+.listening .nav-center .orb { animation: pulse 1.4s ease-out infinite; }
+.nav-center { min-height: 36px; }
+
+/* ---- Settings bottom sheet ---- */
+.settings { position: fixed; inset: auto 0 0 0; width: min(480px, 100%); max-height: 88%; margin: 0 auto; padding: 0; overflow: auto; border: 1px solid var(--line); border-bottom: 0; border-radius: 26px 26px 0 0; background: var(--surface); color: var(--ink); }
+.settings[open] { animation: sheet .22s ease-out; }
+@keyframes sheet { from { transform: translateY(40px); opacity: .4; } to { transform: translateY(0); opacity: 1; } }
+.settings::backdrop { background: rgb(0 0 0 / 55%); }
+.settings-content { padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); }
+.settings-heading { display: flex; align-items: start; justify-content: space-between; gap: 8px; padding-bottom: 12px; }
+.settings-heading h2 { font-size: 1.25rem; line-height: 1.35; }
+.settings-heading p { color: var(--muted); font-size: .875rem; margin-top: 3px; }
+.icon-button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); color: var(--ink); transition: background-color .16s, color .16s; }
+.icon-button:hover { background: var(--wash); color: var(--accent); }
+.close-button .icon { width: 17px; height: 17px; }
+.setting-row { min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); font-size: .9375rem; font-weight: 600; }
+.setting-row select { max-width: 50%; min-width: 104px; font-size: .875rem; font-weight: 400; }
+.palette { min-width: 0; margin: 0 0 10px; padding: 4px 0 0; border: 0; }
+.palette legend { width: 100%; border-top: 1px solid var(--line); padding: 12px 0 4px; font-size: .9375rem; font-weight: 600; }
+.swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.swatch { position: relative; display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 4px 10px; border: 1.5px solid transparent; border-radius: 13px; cursor: pointer; font-size: .8125rem; line-height: 1.2; background: var(--raised); }
+.swatch:hover { border-color: var(--line); }
+.swatch:has(:checked) { border-color: var(--accent); background: var(--wash); font-weight: 700; }
+.swatch:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.swatch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.swatch-dot { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #08241a; background: var(--swatch-d); }
+:root[data-mode="light"] .swatch-dot { color: #fff; background: var(--swatch-l); }
+.swatch-dot .icon { width: 14px; height: 14px; stroke-width: 2.4; visibility: hidden; }
+.swatch input:checked + .swatch-dot .icon { visibility: visible; }
+.switch { appearance: none; position: relative; width: 46px; height: 26px; flex: none; margin: 0; border: 1.5px solid var(--muted); border-radius: 20px; background: var(--canvas); cursor: pointer; }
+.switch::before { content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; width: 17px; height: 17px; border-radius: 50%; background: var(--muted); }
+.switch:checked { border-color: var(--accent); background: var(--accent); }
+.switch:checked::before { inset-inline-start: auto; inset-inline-end: 3px; background: var(--on-accent); }
+.toast { position: fixed; z-index: 3; bottom: calc(112px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 28px); padding: 10px 16px; border-radius: 14px; background: var(--ink); color: var(--canvas); text-align: center; font-size: .875rem; }
+.toast:empty { opacity: 0; pointer-events: none; }
+.offline-banner { display: none; margin: 4px auto 8px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--line)); border-radius: 16px; background: var(--surface); color: var(--ink); line-height: 1.55; font-size: .875rem; }
+.offline-banner.visible { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.offline-banner button { min-height: 38px; padding: 7px 14px; border: 0; border-radius: 11px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.offline-help { width: min(520px, calc(100% - 28px)); padding: 20px; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); color: var(--ink); }
+.offline-help::backdrop { background: rgb(0 0 0 / 55%); }
+.offline-help h2 { font-size: 1.15rem; margin-bottom: 10px; }
+.offline-help p, .offline-help li { font-size: .9rem; line-height: 1.7; color: var(--muted); }
+.offline-help ol { padding-inline-start: 22px; }
+.offline-help .secondary { margin-top: 14px; }
+
+@media (max-width: 700px) {
+  .workspace-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .message-log { height: clamp(200px, 32vh, 290px); }
+  .pair-log { height: clamp(170px, 26vh, 240px); }
+  .mic-content { min-height: 300px; }
+}
+@media (max-width: 350px) {
+  .nav-button span { font-size: .625rem; }
+  .brand-caption { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+  </style>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-brand" viewBox="0 0 24 24"><path d="M4 12v1m4-4v7m4-11v15m4-12v9m4-6v3"/></symbol>
+    <symbol id="icon-chat" viewBox="0 0 24 24"><path d="M20.5 11.5a7.5 7.5 0 0 1-7.5 7.5h-2.5l-5 2v-4A7.5 7.5 0 0 1 10.5 4H13a7.5 7.5 0 0 1 7.5 7.5Z"/><path d="M9 10h7m-7 4h4"/></symbol>
+    <symbol id="icon-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/></symbol>
+    <symbol id="icon-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-15a3 3 0 0 1 0 6m2 3a4 4 0 0 1 3 4v2"/></symbol>
+    <symbol id="icon-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v1"/></symbol>
+    <symbol id="icon-send" viewBox="0 0 24 24"><path d="m21 3-6.8 18-3.5-7.7L3 9.8 21 3Zm0 0-10.3 10.3"/></symbol>
+    <symbol id="icon-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Zm4 4a4 4 0 0 1 0 6m2.7-8.7a8 8 0 0 1 0 11.4"/></symbol>
+    <symbol id="icon-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.1"/></symbol>
+    <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="icon-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5v.1"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7L8 5Z"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+    <symbol id="icon-back" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="icon-userplus" viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.5"/><path d="M3 20v-1a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v1M19 8v6m3-3h-6"/></symbol>
+    <symbol id="icon-logout" viewBox="0 0 24 24"><path d="M10 4H5v16h5m4-12 4 4-4 4m4-4H9"/></symbol>
+    <symbol id="icon-gear" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="topbar-inner shell">
+      <div class="brand">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#icon-brand"/></svg></span>
+        <div><div class="brand-name" data-i18n="brand">مساحة التواصل</div><div class="brand-caption" data-i18n="tagline">أدوات للتواصل اليومي</div></div>
+      </div>
+      <div class="topbar-end">
+        <span class="net-pill" id="netPill" role="status"><span class="dot" aria-hidden="true"></span><span id="netText" data-i18n="online">متصل</span><span class="signal" aria-hidden="true"><i></i><i></i><i></i></span></span>
+        <button class="profile-chip" id="openProfile" type="button" data-label="profTitle" aria-label="المعلومات الشخصية"></button>
+      </div>
+    </div>
+  </header>
+
+  <section class="shell offline-banner" id="offlineBanner" role="status" aria-live="polite">
+    <span id="offlineMessage">أنت الآن دون إنترنت. يمكنك استخدام التطبيق، وجهّز الصوت للعمل دون اتصال.</span>
+    <button id="offlineHelpButton" type="button">إعداد العمل دون إنترنت</button>
+  </section>
+
+  <main class="shell workspace">
+    <section class="page-head" aria-labelledby="screenTitle">
+      <div class="eyebrow"><span></span><span id="screenKicker" data-i18n="chatKicker">التواصل النصي</span></div>
+      <h1 id="screenTitle" data-i18n="chat">المحادثة</h1>
+      <p id="screenDescription" data-i18n="chatDescription">اكتب رسالة، حوّل كلامك إلى نص، أو استمع إلى ما كُتب.</p>
+    </section>
+
+    <section class="screen workspace-grid" id="screen-chat" aria-labelledby="screenTitle">
+      <article class="panel conversation">
+        <header class="panel-heading">
+          <span class="icon-tile"><svg class="icon" aria-hidden="true"><use href="#icon-chat"/></svg></span>
+          <h2 data-i18n="messages">الرسائل</h2>
+        </header>
+        <div class="message-log" id="mainChat" role="log" aria-label="الرسائل" data-label="messages">
+          <div class="empty" id="mainEmpty">
+            <div class="empty-emblem"><svg class="icon" aria-hidden="true"><use href="#icon-chat"/></svg></div>
+            <p class="empty-title" data-i18n="noMessages">لا توجد رسائل بعد</p>
+            <p data-i18n="chatEmptyHint">اكتب رسالتك الأولى في الحقل أدناه.</p>
+          </div>
+        </div>
+        <form class="composer" id="mainForm">
+          <input id="mainInput" dir="auto" aria-label="اكتب رسالة" data-label="messageInput" placeholder="اكتب رسالة هنا…" data-placeholder="messagePlaceholder" autocomplete="off" required>
+          <button class="primary" type="submit"><svg class="icon send-icon" aria-hidden="true"><use href="#icon-send"/></svg><span data-i18n="send">إرسال</span></button>
+        </form>
+      </article>
+      <aside class="actions" aria-labelledby="readingTitle">
+        <h2 id="readingTitle" data-i18n="reading">القراءة الصوتية</h2>
+        <button class="action-card" id="readLast" type="button">
+          <span class="icon-tile"><svg class="icon" aria-hidden="true"><use href="#icon-volume"/></svg></span>
+          <span class="grow"><strong data-i18n="readLast">قراءة آخر رسالة</strong><small data-i18n="readHint">تحويل النص إلى صوت</small></span>
+          <svg class="icon chev" aria-hidden="true"><use href="#icon-chevron"/></svg>
+        </button>
+        <button class="action-card" id="stopReading" type="button">
+          <span class="icon-tile neutral"><svg class="icon" aria-hidden="true"><use href="#icon-stop"/></svg></span>
+          <span class="grow"><strong data-i18n="stopReading">إيقاف القراءة</strong><small data-i18n="stopHint">إيقاف تشغيل الصوت</small></span>
+          <svg class="icon chev" aria-hidden="true"><use href="#icon-chevron"/></svg>
+        </button>
+        <p class="info-note"><svg class="icon" aria-hidden="true"><use href="#icon-info"/></svg><span data-i18n="sessionNote">تبقى الرسائل المكتوبة في هذه الصفحة فقط.</span></p>
+      </aside>
+    </section>
+
+    <section class="screen workspace-grid" id="screen-speech" aria-labelledby="screenTitle" hidden>
+      <article class="panel speech-panel">
+        <header class="panel-heading"><span class="icon-tile"><svg class="icon" aria-hidden="true"><use href="#icon-mic"/></svg></span><h2 data-i18n="microphone">الميكروفون</h2></header>
+        <div class="mic-content">
+          <div class="mic-orb">
+            <span class="ring r1" aria-hidden="true"></span><span class="ring r2" aria-hidden="true"></span><span class="ring r3" aria-hidden="true"></span>
+            <button class="mic-button" id="mainMic" type="button" aria-pressed="false" aria-label="بدء الإملاء" data-label="startDictation"><svg class="icon" aria-hidden="true"><use href="#icon-mic"/></svg></button>
+          </div>
+          <div class="wave" id="wave" aria-hidden="true"></div>
+          <p class="mic-title" id="micStatus" role="status" data-i18n="micIdle">اضغط على الميكروفون لبدء الاستماع</p>
+          <p class="muted" data-i18n="micHint">يظهر النص تلقائيًا في شاشة المحادثة.</p>
+          <p class="transcript" id="lastTranscript" dir="auto" hidden></p>
+        </div>
+      </article>
+      <aside class="actions" aria-labelledby="micOptions">
+        <h2 id="micOptions" data-i18n="micOptions">خيارات الميكروفون</h2>
+        <div class="panel speech-options">
+          <label for="speechLanguage" data-i18n="speechLanguage">لغة التعرّف على الكلام</label>
+          <select id="speechLanguage">
+            <option value="auto" data-i18n="matchInterface">مثل لغة الواجهة</option>
+            <option value="ar" lang="ar">العربية</option>
+            <option value="en" lang="en">English</option>
+          </select>
+          <button class="secondary" id="testMic" type="button" data-i18n="testMic">اختبار إذن الميكروفون</button>
+          <p class="muted test-status" id="testMicStatus" role="status" data-i18n="micUntested">لم يُختبر الميكروفون بعد.</p>
+        </div>
+        <p class="info-note"><svg class="icon" aria-hidden="true"><use href="#icon-info"/></svg><span data-i18n="micNote">يتطلب الإملاء إذن الميكروفون ومتصفحًا يدعم التعرّف على الكلام.</span></p>
+      </aside>
+    </section>
+
+    <section class="screen workspace-grid" id="screen-people" aria-labelledby="screenTitle" hidden>
+      <article class="panel conversation">
+        <header class="panel-heading"><span class="icon-tile"><svg class="icon" aria-hidden="true"><use href="#icon-people"/></svg></span><h2 data-i18n="messages">الرسائل</h2></header>
+        <div class="speakers" role="group" aria-label="المتحدث" data-label="speaker">
+          <button class="speaker" id="personOne" type="button" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#icon-person"/></svg><span data-i18n="personOne">الشخص الأول</span></button>
+          <button class="speaker" id="personTwo" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-person"/></svg><span data-i18n="personTwo">الشخص الثاني</span></button>
+        </div>
+        <div class="message-log pair-log" id="pairChat" role="log" aria-label="الرسائل" data-label="messages">
+          <div class="empty" id="pairEmpty">
+            <div class="empty-emblem"><svg class="icon" aria-hidden="true"><use href="#icon-people"/></svg></div>
+            <p class="empty-title" data-i18n="noMessages">لا توجد رسائل بعد</p>
+            <p data-i18n="pairEmptyHint">اختر المتحدث ثم أضف أول رسالة.</p>
+          </div>
+        </div>
+        <form class="composer" id="pairForm">
+          <input id="pairInput" dir="auto" aria-label="اكتب رسالة" data-label="messageInput" placeholder="اكتب رسالة هنا…" data-placeholder="messagePlaceholder" autocomplete="off" required>
+          <button class="primary" type="submit"><svg class="icon send-icon" aria-hidden="true"><use href="#icon-send"/></svg><span data-i18n="send">إرسال</span></button>
+        </form>
+      </article>
+      <aside class="actions" aria-labelledby="pairTools">
+        <h2 id="pairTools" data-i18n="pairTools">أدوات المحادثة</h2>
+        <button class="action-card" id="pairMic" type="button" aria-pressed="false">
+          <span class="icon-tile"><svg class="icon" aria-hidden="true"><use href="#icon-mic"/></svg></span>
+          <span class="grow"><strong id="pairMicTitle" data-i18n="startDictation">بدء الإملاء</strong><small data-i18n="pairMicHint">إضافة الكلام كنص</small></span>
+          <svg class="icon chev" aria-hidden="true"><use href="#icon-chevron"/></svg>
+        </button>
+        <button class="action-card" id="pairSpeak" type="button">
+          <span class="icon-tile neutral"><svg class="icon" aria-hidden="true"><use href="#icon-volume"/></svg></span>
+          <span class="grow"><strong data-i18n="readLast">قراءة آخر رسالة</strong><small data-i18n="readHint">تحويل النص إلى صوت</small></span>
+          <svg class="icon chev" aria-hidden="true"><use href="#icon-chevron"/></svg>
+        </button>
+        <h2 class="tr-heading" data-i18n="trPairTitle">الترجمة بين الشخصين</h2>
+        <div class="panel speech-options tr-pair">
+          <label class="tr-switch-row" for="trEnabledPair"><span data-i18n="trEnable">ترجمة الرسائل</span><input class="switch" type="checkbox" id="trEnabledPair" role="switch"></label>
+          <label for="trLangOne" data-i18n="trLangOne">لغة الشخص الأول</label>
+          <select id="trLangOne"><option value="ar" lang="ar">العربية</option><option value="en" lang="en">English</option></select>
+          <label for="trLangTwo" data-i18n="trLangTwo">لغة الشخص الثاني</label>
+          <select id="trLangTwo"><option value="ar" lang="ar">العربية</option><option value="en" lang="en">English</option></select>
+        </div>
+      </aside>
+    </section>
+
+    <section class="screen friends-screen" id="screen-friends" aria-labelledby="screenTitle" hidden>
+      <div class="panel soc-card" id="socUnavailable" hidden>
+        <div class="empty">
+          <div class="empty-emblem"><svg class="icon" aria-hidden="true"><use href="#icon-userplus"/></svg></div>
+          <p class="empty-title" data-i18n="socUnavailableTitle">الميزة غير متاحة</p>
+          <p id="socUnavailableText" data-i18n="socUnavailableApp">هذه الميزة تعمل داخل تطبيق أندرويد فقط.</p>
+        </div>
+      </div>
+
+      <div class="panel soc-card" id="socLogin" hidden>
+        <form id="socNameForm" class="soc-form">
+          <h2 data-i18n="socNameTitle">ما اسمك؟</h2>
+          <p class="muted" data-i18n="socNameHint">يظهر اسمك لأصدقائك.</p>
+          <input id="socName" maxlength="40" dir="auto" data-placeholder="socNamePlaceholder" placeholder="اسمك" autocomplete="name" required>
+          <button class="primary" id="socSaveName" type="submit" data-i18n="socSaveName">حفظ ومتابعة</button>
+        </form>
+        <p class="muted soc-status" id="socAuthStatus" role="status"></p>
+      </div>
+
+      <div class="soc-list" id="socList" hidden>
+        <div class="panel soc-profile">
+          <span class="soc-avatar big" id="socAvatar" aria-hidden="true">؟</span>
+          <div class="soc-who"><strong id="socMyName"></strong><small id="socMyPhone" dir="ltr"></small></div>
+          <button class="soc-link" id="socCopyCode" type="button" data-i18n="socCopyCode">نسخ الكود</button>
+          <button class="icon-button" id="socSignOut" type="button" hidden aria-label="تسجيل الخروج" data-label="socSignOut"><svg class="icon" aria-hidden="true"><use href="#icon-logout"/></svg></button>
+        </div>
+
+        <form class="panel soc-card" id="socAddForm" novalidate>
+          <h2 data-i18n="socAddTitle">إضافة صديق</h2>
+          <p class="muted" data-i18n="socAddHint">اكتب كود صديقك (6 رموز).</p>
+          <label class="soc-field"><span data-i18n="socCodeLabel">كود الصديق</span><input id="socAddCode" type="text" dir="ltr" maxlength="14" autocapitalize="characters" autocomplete="off" spellcheck="false" class="soc-code" placeholder="AB7K29XM4PQR"></label>
+          <button class="primary" id="socAddButton" type="submit"><svg class="icon" aria-hidden="true"><use href="#icon-userplus"/></svg><span data-i18n="socAddButton">إرسال طلب</span></button>
+          <p class="muted soc-status" id="socAddStatus" role="status"></p>
+        </form>
+
+        <div class="panel soc-card" id="socReqBox" hidden>
+          <h2 data-i18n="socRequests">طلبات الصداقة</h2>
+          <ul class="soc-rows" id="socReqList"></ul>
+        </div>
+
+        <div class="panel soc-card">
+          <h2 data-i18n="socFriendsTitle">أصدقائي</h2>
+          <ul class="soc-rows" id="socFriendList"></ul>
+          <div class="empty" id="socEmpty">
+            <div class="empty-emblem"><svg class="icon" aria-hidden="true"><use href="#icon-people"/></svg></div>
+            <p class="empty-title" data-i18n="socNoFriends">لا يوجد أصدقاء بعد</p>
+            <p data-i18n="socNoFriendsHint">أضف صديقك بكوده لتبدأوا المحادثة.</p>
+          </div>
+        </div>
+      </div>
+
+      <article class="panel conversation soc-chat" id="socChat" hidden>
+        <header class="panel-heading soc-chat-head">
+          <button class="icon-button soc-back" id="socBack" type="button" aria-label="رجوع إلى الأصدقاء" data-label="socBackLabel"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg></button>
+          <span class="soc-avatar" id="socChatAvatar" aria-hidden="true">؟</span>
+          <h2 id="socChatName"></h2>
+          <button class="icon-button" id="socReadLast" type="button" aria-label="قراءة آخر رسالة وصلت" data-label="socReadLast"><svg class="icon" aria-hidden="true"><use href="#icon-volume"/></svg></button>
+          <button class="icon-button" id="socStopRead" type="button" aria-label="إيقاف القراءة" data-label="stopReading"><svg class="icon" aria-hidden="true"><use href="#icon-stop"/></svg></button>
+          <button class="icon-button soc-remove" id="socRemove" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-trash"/></svg><span class="soc-remove-label" id="socRemoveLabel" data-i18n="socRemove">حذف الصديق</span></button>
+        </header>
+        <div class="message-log soc-log" id="socLog" role="log" aria-label="الرسائل" data-label="messages"></div>
+        <form class="composer soc-composer" id="socForm">
+          <button class="icon-button soc-tool" id="socMic" type="button" aria-pressed="false" aria-label="إملاء" data-label="socDictate"><svg class="icon" aria-hidden="true"><use href="#icon-mic"/></svg></button>
+          <input id="socInput" dir="auto" maxlength="1000" aria-label="اكتب رسالة" data-label="messageInput" placeholder="اكتب رسالة…" data-placeholder="socTypeMessage" autocomplete="off">
+          <button class="icon-button soc-tool rec" id="socRecBtn" type="button" aria-label="تسجيل رسالة صوتية" data-label="socRecord"><svg class="icon" aria-hidden="true"><use href="#icon-brand"/></svg></button>
+          <button class="primary" id="socSend" type="submit"><svg class="icon send-icon" aria-hidden="true"><use href="#icon-send"/></svg><span class="sr-only" data-i18n="send">إرسال</span></button>
+        </form>
+        <div class="composer soc-recbar" id="socRecBar" hidden>
+          <button class="soc-btn" id="socRecCancel" type="button" data-i18n="socCancel">إلغاء</button>
+          <span class="soc-recinfo"><i class="soc-recdot" aria-hidden="true"></i><span data-i18n="socRecording">جارٍ التسجيل…</span> <b id="socRecTime" dir="ltr">0:00</b></span>
+          <button class="primary" id="socRecSend" type="button"><svg class="icon send-icon" aria-hidden="true"><use href="#icon-send"/></svg><span class="sr-only" data-i18n="send">إرسال</span></button>
+        </div>
+      </article>
+    </section>
+    <section class="screen friends-screen" id="screen-profile" aria-labelledby="screenTitle" hidden>
+      <form class="panel soc-card prof-form" id="profForm" novalidate>
+        <div class="prof-photo">
+          <span class="prof-avatar" id="profAvatar" aria-hidden="true"></span>
+          <div class="prof-photo-actions">
+            <button class="soc-link" id="profPick" type="button" data-i18n="profPhotoChoose">اختيار صورة</button>
+            <button class="soc-link" id="profRemovePhoto" type="button" data-i18n="profPhotoRemove" hidden>إزالة الصورة</button>
+          </div>
+          <input id="profFile" type="file" accept="image/*" hidden>
+        </div>
+        <label class="soc-field"><span data-i18n="profName">الاسم</span><input id="profNameInput" maxlength="60" dir="auto" autocomplete="name" data-placeholder="profNamePh" placeholder="اسمك"></label>
+        <label class="soc-field"><span data-i18n="profFamilyPhone">رقم هاتف شخص من العائلة</span><input id="profFamilyPhone" type="tel" inputmode="tel" dir="ltr" maxlength="20" autocomplete="off" placeholder="+970 59 123 4567"></label>
+        <label class="soc-field"><span data-i18n="profLanguage">اللغة</span><select id="profLanguage"><option value="ar" lang="ar">العربية</option><option value="en" lang="en">English</option></select></label>
+        <label class="soc-field"><span data-i18n="profCity">مدينتي</span><input id="profCity" maxlength="60" dir="auto" autocomplete="address-level2"></label>
+        <label class="soc-field"><span data-i18n="profStreet">الشارع</span><input id="profStreet" maxlength="80" dir="auto" autocomplete="address-line1"></label>
+        <label class="soc-field"><span data-i18n="profAddress">عنوان السكن</span><textarea id="profAddress" rows="3" maxlength="200" dir="auto" autocomplete="street-address" data-placeholder="profAddressPh" placeholder="الحي، رقم البناية، الطابق…"></textarea></label>
+        <button class="primary" id="profSave" type="submit" data-i18n="profSave">حفظ</button>
+        <p class="muted soc-status" id="profStatus" role="status"></p>
+        <p class="muted prof-note" data-i18n="profPrivacy">تُحفظ هذه المعلومات على جهازك فقط ولا تُرسل إلى أحد.</p>
+      </form>
+    </section>
+  </main>
+
+  <footer class="bottom-bar">
+
+    <nav class="navigation" aria-label="التنقل الرئيسي" data-label="navigation">
+      <button class="nav-button" data-screen="chat" type="button" aria-controls="screen-chat" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-chat"/></svg><span data-i18n="chat">المحادثة</span></button>
+      <button class="nav-button" data-screen="people" type="button" aria-controls="screen-people"><svg class="icon" aria-hidden="true"><use href="#icon-people"/></svg><span data-i18n="navPeople">شخصان</span></button>
+      <button class="nav-button nav-center" data-screen="speech" type="button" aria-controls="screen-speech"><span class="orb"><svg class="icon" aria-hidden="true"><use href="#icon-mic"/></svg></span><span class="sr-only" data-i18n="speech">التحدث</span></button>
+      <button class="nav-button" data-screen="friends" type="button" aria-controls="screen-friends"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-userplus"/></svg><i class="nav-badge" id="socBadge" hidden></i></span><span data-i18n="navFriends">الأصدقاء</span></button>
+      <button class="nav-button" id="openSettings" type="button" aria-haspopup="dialog" aria-controls="settings" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#icon-gear"/></svg><span data-i18n="navSettings">الإعدادات</span></button>
+    </nav>
+  </footer>
+
+  <dialog id="settings" class="settings" aria-labelledby="settingsTitle">
+    <div class="settings-content">
+      <header class="settings-heading">
+        <div><h2 id="settingsTitle" data-i18n="settings">تخصيص الواجهة</h2><p data-i18n="settingsHint">اختر اللغة والمظهر واللون الأنسب لك.</p></div>
+        <button class="icon-button close-button" id="closeSettings" type="button" aria-label="إغلاق" data-label="close" autofocus><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+      </header>
+      <div class="setting-row">
+        <label for="languageSelect" data-i18n="interfaceLanguage">لغة الواجهة</label>
+        <select id="languageSelect"><option value="ar" lang="ar">العربية</option><option value="en" lang="en">English</option></select>
+      </div>
+      <div class="setting-row">
+        <label for="modeSelect" data-i18n="appearance">المظهر</label>
+        <select id="modeSelect"><option value="dark" data-i18n="dark">داكن</option><option value="light" data-i18n="light">فاتح</option></select>
+      </div>
+      <fieldset class="palette">
+        <legend data-i18n="themeColor">لون الواجهة</legend>
+        <div class="swatches" id="swatches"></div>
+      </fieldset>
+      <div class="setting-row">
+        <label for="fontSize" data-i18n="textSize">حجم نص الرسائل</label>
+        <select id="fontSize"><option value="15" data-i18n="regular">عادي</option><option value="18" data-i18n="large">كبير</option><option value="21" data-i18n="extraLarge">كبير جدًا</option></select>
+      </div>
+      <div class="setting-row">
+        <label for="voiceEnabled" data-i18n="reading">القراءة الصوتية</label>
+        <input class="switch" type="checkbox" id="voiceEnabled" role="switch" checked>
+      </div>
+      <div class="setting-row">
+        <label for="autoRead" data-i18n="socAutoRead">قراءة الرسائل الواردة تلقائيًا</label>
+        <input class="switch" type="checkbox" id="autoRead" role="switch">
+      </div>
+      <div class="setting-row">
+        <label for="trEnabled" data-i18n="trEnable">ترجمة الرسائل</label>
+        <input class="switch" type="checkbox" id="trEnabled" role="switch">
+      </div>
+      <div class="setting-row">
+        <label for="trMyLang" data-i18n="trMyLanguage">لغتي</label>
+        <select id="trMyLang"><option value="ar" lang="ar">العربية</option><option value="en" lang="en">English</option></select>
+      </div>
+      <p class="muted tr-note" data-i18n="trPrivacy">عند تفعيل الترجمة يُرسل نص الرسالة (دون اسمك أو كودك) إلى خدمة ترجمة عبر الإنترنت. الرسائل الصوتية المسجّلة لا تُترجم.</p>
+      <div class="setting-row">
+        <button class="secondary" id="settingsHelp" type="button" data-i18n="offlineHelpButton">إعداد العمل دون إنترنت</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="offline-help" id="offlineHelp" aria-labelledby="offlineHelpTitle">
+    <h2 id="offlineHelpTitle">تجهيز الصوت للعمل دون إنترنت</h2>
+    <p id="offlineHelpIntro">اتبع الخطوات التالية مرة واحدة والهاتف متصل بالإنترنت:</p>
+    <ol id="offlineHelpSteps">
+      <li>افتح إعدادات الهاتف ثم الإدارة العامة أو النظام.</li>
+      <li>افتح تحويل النص إلى كلام، واختر محرك تحويل النص إلى كلام من Google، ثم نزّل الصوت العربي للاستخدام دون اتصال.</li>
+      <li>لتحويل الكلام إلى نص، افتح إعدادات الكتابة الصوتية أو تطبيق Google، وابحث عن اللغات غير المتصلة ونزّل العربية إذا كان هاتفك يوفرها.</li>
+    </ol>
+    <p id="offlineHelpNote">مهم: دعم الإملاء دون إنترنت يعتمد على الهاتف ونسخة Android وHTML-to-APK Builder. إذا لم يدعم محرك التعرف المحلي، فلن يعمل الميكروفون دون إنترنت حتى لو نزلت صوت القراءة.</p>
+    <button class="secondary" id="closeOfflineHelp" type="button">إغلاق</button>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-atomic="true"></div>
+  <script>
+const copy = {
+  ar: {
+    brand: "مساحة التواصل",
+    tagline: "أدوات للتواصل اليومي",
+    chat: "المحادثة",
+    chatKicker: "التواصل النصي",
+    chatDescription: "اكتب رسالة، حوّل كلامك إلى نص، أو استمع إلى ما كُتب.",
+    messages: "الرسائل",
+    message: "رسالة",
+    noMessages: "لا توجد رسائل بعد",
+    chatEmptyHint: "اكتب رسالتك الأولى في الحقل أدناه.",
+    messageInput: "اكتب رسالة",
+    messagePlaceholder: "اكتب رسالة هنا…",
+    send: "إرسال",
+    reading: "القراءة الصوتية",
+    readLast: "قراءة آخر رسالة",
+    readHint: "تحويل النص إلى صوت",
+    stopReading: "إيقاف القراءة",
+    stopHint: "إيقاف تشغيل الصوت",
+    sessionNote: "تُحفظ رسائلك على هذا الجهاز حتى بعد إغلاق التطبيق.",
+    speech: "التحدث",
+    speechKicker: "الإملاء الصوتي",
+    speechDescription: "تحدث في الميكروفون لتحويل كلامك إلى رسالة نصية.",
+    microphone: "الميكروفون",
+    startDictation: "بدء الإملاء",
+    stopDictation: "إيقاف الإملاء",
+    micIdle: "اضغط على الميكروفون لبدء الاستماع",
+    micStarting: "جارٍ تشغيل الميكروفون…",
+    micListening: "جارٍ الاستماع…",
+    micHint: "يظهر النص تلقائيًا في شاشة المحادثة.",
+    micOptions: "خيارات الميكروفون",
+    speechLanguage: "لغة التعرّف على الكلام",
+    matchInterface: "مثل لغة الواجهة",
+    testMic: "اختبار إذن الميكروفون",
+    micUntested: "لم يُختبر الميكروفون بعد.",
+    micTesting: "جارٍ طلب إذن الميكروفون…",
+    micTestPassed: "تم السماح باستخدام الميكروفون، وأُوقف بعد الاختبار.",
+    micTestFailed: "تعذّر تشغيل الميكروفون. تحقق من اتصال الجهاز وإعداداته.",
+    micNote: "يتطلب الإملاء إذن الميكروفون ومتصفحًا يدعم التعرّف على الكلام.",
+    micUnavailable: "يتطلب اختبار الميكروفون اتصالًا آمنًا ومتصفحًا داعمًا.",
+    micPermission: "لم يُسمح باستخدام الميكروفون. راجع إذن الموقع في إعدادات المتصفح.",
+    recognitionUnavailable: "هذا المتصفح لا يدعم التعرّف على الكلام.",
+    recognitionFailed: "تعذّر التعرّف على الكلام. حاول مرة أخرى.",
+    noSpeech: "لم يُلتقط أي كلام. حاول مرة أخرى.",
+    voiceOff: "القراءة الصوتية متوقفة. يمكنك تفعيلها من قائمة التخصيص.",
+    voiceUnavailable: "لا توجد خدمة قراءة صوتية متاحة داخل هذا التطبيق. يحتاج APK إلى دعم Android Text-to-Speech أو Web Speech.",
+    voiceFailed: "تعذّرت قراءة الرسالة. فعّل محرك تحويل النص إلى كلام وثبّت الصوت العربي أو الإنجليزي من إعدادات Android.",
+    offlineBanner: "أنت الآن دون إنترنت. يمكنك استخدام التطبيق، وجهّز الصوت للعمل دون اتصال.",
+    offlineHelpButton: "إعداد العمل دون إنترنت",
+    offlineRecognitionUnsupported: "التعرّف على الكلام دون إنترنت غير مدعوم في هذا المتصفح أو التطبيق. جرّب تنزيل العربية من إعدادات الكتابة الصوتية، أو استخدم الميكروفون عند توفر الإنترنت.",
+    people: "محادثة شخصين",
+    peopleNav: "محادثة شخصين",
+    peopleKicker: "تواصل وجهًا لوجه",
+    peopleDescription: "اختر المتحدث، ثم اكتب أو تحدث لإضافة الرسالة باسمه.",
+    speaker: "المتحدث",
+    personOne: "الشخص الأول",
+    personTwo: "الشخص الثاني",
+    pairEmptyHint: "اختر المتحدث ثم أضف أول رسالة.",
+    pairTools: "أدوات المحادثة",
+    pairMicHint: "إضافة الكلام كنص",
+    navigation: "التنقل الرئيسي",
+    settings: "تخصيص الواجهة",
+    settingsHint: "اختر اللغة والمظهر واللون الأنسب لك.",
+    appearance: "المظهر",
+    dark: "داكن",
+    light: "فاتح",
+    online: "متصل",
+    offlineStatus: "دون إنترنت",
+    navPeople: "شخصان",
+    navOffline: "دون إنترنت",
+    navSettings: "الإعدادات",
+    close: "إغلاق",
+    interfaceLanguage: "لغة الواجهة",
+    themeColor: "لون الواجهة",
+    textSize: "حجم نص الرسائل",
+    regular: "عادي",
+    large: "كبير",
+    extraLarge: "كبير جدًا",
+    mint: "نعناعي",
+    iris: "بنفسجي",
+    ocean: "أزرق",
+    teal: "فيروزي",
+    leaf: "أخضر",
+    rose: "وردي",
+    amber: "كهرماني",
+    coral: "مرجاني",
+    slate: "رمادي",
+  },
+  en: {
+    brand: "Communication Space",
+    tagline: "Tools for everyday conversations",
+    chat: "Conversation",
+    chatKicker: "Text conversation",
+    chatDescription: "Write a message, turn speech into text, or listen to what’s written.",
+    messages: "Messages",
+    message: "Message",
+    noMessages: "No messages yet",
+    chatEmptyHint: "Type your first message below.",
+    messageInput: "Write a message",
+    messagePlaceholder: "Write a message here…",
+    send: "Send",
+    reading: "Read aloud",
+    readLast: "Read last message",
+    readHint: "Turn text into speech",
+    stopReading: "Stop reading",
+    stopHint: "Stop playing audio",
+    sessionNote: "Your messages are saved on this device.",
+    speech: "Speak",
+    speechKicker: "Voice dictation",
+    speechDescription: "Speak into the microphone to turn your words into a text message.",
+    microphone: "Microphone",
+    startDictation: "Start dictation",
+    stopDictation: "Stop dictation",
+    micIdle: "Press the microphone to start listening",
+    micStarting: "Starting the microphone…",
+    micListening: "Listening…",
+    micHint: "The text appears automatically in the conversation.",
+    micOptions: "Microphone options",
+    speechLanguage: "Speech recognition language",
+    matchInterface: "Same as interface",
+    testMic: "Test microphone permission",
+    micUntested: "The microphone hasn’t been tested yet.",
+    micTesting: "Requesting microphone access…",
+    micTestPassed: "Microphone access worked. The microphone is now off.",
+    micTestFailed: "Couldn’t start the microphone. Check your device connection and settings.",
+    micNote: "Dictation requires microphone permission and a browser that supports speech recognition.",
+    micUnavailable: "Testing the microphone requires a secure connection and a supported browser.",
+    micPermission: "Microphone access was denied. Check this site’s permissions in your browser.",
+    recognitionUnavailable: "This browser doesn’t support speech recognition.",
+    recognitionFailed: "Couldn’t recognize speech. Please try again.",
+    noSpeech: "No speech was detected. Please try again.",
+    voiceOff: "Read aloud is turned off. You can enable it in the customization menu.",
+    voiceUnavailable: "No speech output service is available in this app. The APK needs Android Text-to-Speech or Web Speech support.",
+    voiceFailed: "Couldn’t read the message aloud. Check that a voice is available for its language.",
+    offlineBanner: "You are offline. The app remains available; prepare speech features for offline use.",
+    offlineHelpButton: "Set up offline audio",
+    offlineRecognitionUnsupported: "Offline speech recognition is not supported by this browser or app. Try downloading Arabic in your voice typing settings, or use dictation when online.",
+    people: "Two-person conversation",
+    peopleNav: "Two people",
+    peopleKicker: "Face-to-face communication",
+    peopleDescription: "Choose a speaker, then type or speak to add a message under their name.",
+    speaker: "Speaker",
+    personOne: "Person one",
+    personTwo: "Person two",
+    pairEmptyHint: "Choose a speaker, then add the first message.",
+    pairTools: "Conversation tools",
+    pairMicHint: "Add speech as text",
+    navigation: "Main navigation",
+    settings: "Customize interface",
+    settingsHint: "Choose the language, appearance and color that work for you.",
+    appearance: "Appearance",
+    dark: "Dark",
+    light: "Light",
+    online: "ONLINE",
+    offlineStatus: "OFFLINE",
+    navPeople: "Two people",
+    navOffline: "Offline",
+    navSettings: "Settings",
+    close: "Close",
+    interfaceLanguage: "Interface language",
+    themeColor: "Interface color",
+    textSize: "Message text size",
+    regular: "Regular",
+    large: "Large",
+    extraLarge: "Extra large",
+    mint: "Mint",
+    iris: "Violet",
+    ocean: "Blue",
+    teal: "Teal",
+    leaf: "Green",
+    rose: "Rose",
+    amber: "Amber",
+    coral: "Coral",
+    slate: "Slate",
+  },
+};
+
+const get = (id) => document.getElementById(id);
+const root = document.documentElement;
+const settings = get("settings");
+const settingsTrigger = get("openSettings");
+const screens = {
+  chat: { title: "chat", kicker: "chatKicker", description: "chatDescription" },
+  speech: { title: "speech", kicker: "speechKicker", description: "speechDescription" },
+  people: { title: "people", kicker: "peopleKicker", description: "peopleDescription" },
+};
+const themes = ["mint", "iris", "ocean", "teal", "leaf", "rose", "amber", "coral", "slate"];
+const locales = { ar: "ar-SA", en: "en-US" };
+const lastMessage = { main: "", pair: "" };
+let activeScreen = "chat";
+let language = "ar";
+let speaker = "personOne";
+let recording = null;
+let toastKey = "";
+let toastTimer;
+
+// Safe preference storage: keeps interface choices between app launches when supported.
+const preferenceStore = {
+  read(key, fallback) {
+    try {
+      const value = localStorage.getItem(`masahat-${key}`);
+      return value === null ? fallback : value;
+    } catch {
+      return fallback;
+    }
+  },
+  write(key, value) {
+    try { localStorage.setItem(`masahat-${key}`, String(value)); } catch {}
+  }
+};
+
+function translatePage() {
+  document.querySelectorAll("[data-i18n]").forEach((element) => {
+    element.textContent = copy[language][element.dataset.i18n];
+  });
+  document.querySelectorAll("[data-label]").forEach((element) => {
+    element.setAttribute("aria-label", copy[language][element.dataset.label]);
+  });
+  document.querySelectorAll("[data-placeholder]").forEach((element) => {
+    element.placeholder = copy[language][element.dataset.placeholder];
+  });
+  document.title = copy[language].brand;
+  get("toast").textContent = toastKey ? copy[language][toastKey] : "";
+  get("offlineMessage").textContent = copy[language].offlineBanner;
+  get("offlineHelpButton").textContent = copy[language].offlineHelpButton;
+  if (language === "en") {
+    get("offlineHelpTitle").textContent = "Prepare speech for offline use";
+    get("offlineHelpIntro").textContent = "Follow these steps once while connected to the internet:";
+    get("offlineHelpSteps").innerHTML = "<li>Open your phone Settings, then General management or System.</li><li>Open Text-to-speech output, choose the Google text-to-speech engine, and download an Arabic voice for offline use.</li><li>For speech-to-text, open Voice typing or the Google app settings, find offline languages, and download Arabic if your phone offers it.</li>";
+    get("offlineHelpNote").textContent = "Important: offline dictation depends on your phone, Android version, and HTML-to-APK Builder. If its speech recognizer does not support on-device recognition, the microphone will not work offline even after downloading the reading voice.";
+    get("closeOfflineHelp").textContent = "Close";
+  } else {
+    get("offlineHelpTitle").textContent = "تجهيز الصوت للعمل دون إنترنت";
+    get("offlineHelpIntro").textContent = "اتبع الخطوات التالية مرة واحدة والهاتف متصل بالإنترنت:";
+    get("offlineHelpSteps").innerHTML = "<li>افتح إعدادات الهاتف ثم الإدارة العامة أو النظام.</li><li>افتح تحويل النص إلى كلام، واختر محرك تحويل النص إلى كلام من Google، ثم نزّل الصوت العربي للاستخدام دون اتصال.</li><li>لتحويل الكلام إلى نص، افتح إعدادات الكتابة الصوتية أو تطبيق Google، وابحث عن اللغات غير المتصلة ونزّل العربية إذا كان هاتفك يوفرها.</li>";
+    get("offlineHelpNote").textContent = "مهم: دعم الإملاء دون إنترنت يعتمد على الهاتف ونسخة Android وHTML-to-APK Builder. إذا لم يدعم محرك التعرف المحلي، فلن يعمل الميكروفون دون إنترنت حتى لو نزلت صوت القراءة.";
+    get("closeOfflineHelp").textContent = "إغلاق";
+  }
+}
+
+function setText(id, key) {
+  const element = get(id);
+  element.dataset.i18n = key;
+  element.textContent = copy[language][key];
+}
+
+function notify(key) {
+  toastKey = key;
+  get("toast").textContent = copy[language][key];
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastKey = "";
+    get("toast").textContent = "";
+  }, 4200);
+}
+
+function showScreen(screen) {
+  if (screen !== activeScreen) stopRecording(true);
+  activeScreen = screen;
+  for (const name of Object.keys(screens)) get(`screen-${name}`).hidden = name !== screen;
+  document.querySelectorAll("[data-screen]").forEach((button) => {
+    if (button.dataset.screen === screen) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  setText("screenTitle", screens[screen].title);
+  setText("screenKicker", screens[screen].kicker);
+  setText("screenDescription", screens[screen].description);
+  window.scrollTo(0, 0);
+}
+
+document.querySelectorAll("[data-screen]").forEach((button) => {
+  button.addEventListener("click", () => showScreen(button.dataset.screen));
+});
+
+settingsTrigger.addEventListener("click", () => {
+  settings.showModal();
+  settingsTrigger.setAttribute("aria-expanded", "true");
+});
+get("closeSettings").addEventListener("click", () => settings.close());
+settings.addEventListener("click", (event) => {
+  if (event.target === settings) settings.close();
+});
+settings.addEventListener("close", () => settingsTrigger.setAttribute("aria-expanded", "false"));
+
+const swatches = get("swatches");
+for (const theme of themes) {
+  const label = document.createElement("label");
+  label.className = "swatch";
+  label.style.setProperty("--swatch-d", `var(--${theme}-d)`);
+  label.style.setProperty("--swatch-l", `var(--${theme}-l)`);
+  label.innerHTML = `<input type="radio" name="theme" value="${theme}"${theme === root.dataset.theme ? " checked" : ""}><span class="swatch-dot" aria-hidden="true"><svg class="icon"><use href="#icon-check"/></svg></span><span data-i18n="${theme}"></span>`;
+  swatches.append(label);
+}
+// Restore saved settings before the user starts using the app.
+const savedTheme = preferenceStore.read("theme", root.dataset.theme);
+if (themes.includes(savedTheme)) {
+  root.dataset.theme = savedTheme;
+  const savedThemeInput = swatches.querySelector(`input[value="${savedTheme}"]`);
+  if (savedThemeInput) savedThemeInput.checked = true;
+}
+language = preferenceStore.read("language", "ar") === "en" ? "en" : "ar";
+get("languageSelect").value = language;
+root.lang = language;
+root.dir = language === "ar" ? "rtl" : "ltr";
+
+const savedFontSize = preferenceStore.read("fontSize", "15");
+if (["15", "18", "21"].includes(savedFontSize)) {
+  get("fontSize").value = savedFontSize;
+  root.style.setProperty("--message-size", `${savedFontSize}px`);
+}
+get("voiceEnabled").checked = preferenceStore.read("voiceEnabled", "true") !== "false";
+
+function syncThemeColor() {
+  const meta = document.querySelector('[name="theme-color"]');
+  if (meta) meta.content = getComputedStyle(root).getPropertyValue("--canvas").trim();
+}
+const savedMode = preferenceStore.read("mode", "dark");
+root.dataset.mode = savedMode === "light" ? "light" : "dark";
+get("modeSelect").value = root.dataset.mode;
+syncThemeColor();
+
+swatches.addEventListener("change", (event) => {
+  if (!themes.includes(event.target.value)) return;
+  root.dataset.theme = event.target.value;
+  preferenceStore.write("theme", event.target.value);
+  syncThemeColor();
+});
+get("modeSelect").addEventListener("change", (event) => {
+  root.dataset.mode = event.target.value === "light" ? "light" : "dark";
+  preferenceStore.write("mode", root.dataset.mode);
+  syncThemeColor();
+});
+
+get("languageSelect").addEventListener("change", (event) => {
+  language = event.target.value === "en" ? "en" : "ar";
+  preferenceStore.write("language", language);
+  root.lang = language;
+  root.dir = language === "ar" ? "rtl" : "ltr";
+  translatePage();
+});
+get("fontSize").addEventListener("change", (event) => {
+  root.style.setProperty("--message-size", `${event.target.value}px`);
+  preferenceStore.write("fontSize", event.target.value);
+});
+get("voiceEnabled").addEventListener("change", (event) => {
+  preferenceStore.write("voiceEnabled", event.target.checked);
+  if (!event.target.checked) stopSpeaking();
+});
+
+function addMessage(conversation, text, label, persist = true) {
+  if (!text.trim()) return;
+  const log = get(`${conversation}Chat`);
+  get(`${conversation}Empty`)?.remove();
+  const message = document.createElement("div");
+  message.className = label === "personTwo" ? "message second" : "message";
+  const caption = document.createElement("span");
+  caption.className = "message-label";
+  caption.dataset.i18n = label;
+  caption.textContent = copy[language][label];
+  const content = document.createElement("span");
+  content.className = "message-text";
+  content.dir = "auto";
+  content.textContent = text;
+  message.append(caption, content);
+  log.append(message);
+  window.Translate?.onMessage(conversation, message, text, label, persist);
+  log.scrollTop = log.scrollHeight;
+  lastMessage[conversation] = text;
+  if (persist) saveConversation(conversation, text, label);
+}
+
+// Keep a local copy of recent messages so they remain after closing the APK.
+const messageStoreKey = "masahat-conversations-v2";
+function readConversations() {
+  try {
+    const value = JSON.parse(localStorage.getItem(messageStoreKey) || "{}");
+    return value && typeof value === "object" ? value : {};
+  } catch {
+    return {};
+  }
+}
+function saveConversation(conversation, text, label) {
+  try {
+    const all = readConversations();
+    const list = Array.isArray(all[conversation]) ? all[conversation] : [];
+    list.push({ text, label, time: Date.now() });
+    all[conversation] = list.slice(-100);
+    localStorage.setItem(messageStoreKey, JSON.stringify(all));
+  } catch {
+    // The chat still works if the APK builder disables persistent storage.
+  }
+}
+function restoreConversations() {
+  const all = readConversations();
+  for (const conversation of ["main", "pair"]) {
+    const list = Array.isArray(all[conversation]) ? all[conversation] : [];
+    for (const item of list.slice(-100)) {
+      if (!item || typeof item.text !== "string" || !item.text.trim()) continue;
+      const label = conversation === "main" ? "message" :
+        (item.label === "personTwo" ? "personTwo" : "personOne");
+      addMessage(conversation, item.text, label, false);
+    }
+  }
+}
+restoreConversations();
+
+for (const conversation of ["main", "pair"]) {
+  get(`${conversation}Form`).addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = get(`${conversation}Input`);
+    const text = input.value.trim();
+    if (!text) return;
+    addMessage(conversation, text, conversation === "main" ? "message" : speaker);
+    input.value = "";
+    input.focus({ preventScroll: true });
+  });
+}
+
+for (const name of ["personOne", "personTwo"]) {
+  get(name).addEventListener("click", () => {
+    get(speaker).setAttribute("aria-pressed", "false");
+    speaker = name;
+    get(speaker).setAttribute("aria-pressed", "true");
+  });
+}
+
+// Android WebView bridge adapter.
+// Text-to-speech is used only when the APK builder actually exposes a TTS method.
+const NATIVE_TTS_METHODS = ["speakText", "textToSpeech", "ttsSpeak", "speak", "readText"];
+const NATIVE_TTS_STOP_METHODS = ["stopSpeaking", "stopTextToSpeech", "stopTTS", "stopSpeak"];
+function getNativeSpeechBridge() {
+  const candidates = [window.AndroidAPI, window.Android, window.android];
+  return candidates.find((bridge) => bridge &&
+    NATIVE_TTS_METHODS.some((name) => typeof bridge[name] === "function")) || null;
+}
+function stopSpeaking() {
+  const bridge = window.AndroidAPI || window.Android || window.android;
+  if (bridge) {
+    for (const name of NATIVE_TTS_STOP_METHODS) {
+      if (typeof bridge[name] === "function") {
+        try { bridge[name](); } catch (error) { console.warn("Native TTS stop failed", error); }
+        break;
+      }
+    }
+  }
+  try {
+    if (window.speechSynthesis && typeof window.speechSynthesis.cancel === "function") {
+      window.speechSynthesis.cancel();
+    }
+  } catch (error) { console.warn("Web speech stop failed", error); }
+}
+function speak(text) {
+  const cleanText = String(text || "").trim();
+  if (!cleanText) return notify("noMessages");
+  if (!get("voiceEnabled").checked) return notify("voiceOff");
+
+  const firstLetter = cleanText.match(/\p{Letter}/u)?.[0];
+  const textLanguage = firstLetter
+    ? (/\p{Script=Arabic}/u.test(firstLetter) ? "ar" : "en")
+    : language;
+  const locale = locales[textLanguage] || locales.ar;
+
+  // Native TTS bridge (if supplied by the APK builder).
+  const bridge = getNativeSpeechBridge();
+  if (bridge) {
+    for (const methodName of NATIVE_TTS_METHODS) {
+      if (typeof bridge[methodName] !== "function") continue;
+      try {
+        stopSpeaking();
+        const result = bridge[methodName](cleanText, locale);
+        // Native bridge methods commonly return undefined after accepting the request.
+        if (result !== false) return;
+      } catch (error) {
+        console.warn("Native TTS method failed:", methodName, error);
+      }
+    }
+  }
+
+  // Web Speech fallback. This may be unavailable in Android WebView APKs.
+  try {
+    const engine = window.speechSynthesis;
+    const Utterance = window.SpeechSynthesisUtterance;
+    if (!engine || typeof engine.speak !== "function" || typeof Utterance !== "function") {
+      return notify("voiceUnavailable");
+    }
+    engine.cancel();
+    const utterance = new Utterance(cleanText);
+    utterance.lang = locale;
+    utterance.rate = 1;
+    utterance.pitch = 1;
+    const voices = typeof engine.getVoices === "function" ? engine.getVoices() : [];
+    const match = voices.find((voice) => voice.lang &&
+      voice.lang.toLowerCase().replaceAll("_", "-").startsWith(textLanguage));
+    if (match) utterance.voice = match;
+    utterance.onerror = ({ error }) => {
+      if (error !== "canceled" && error !== "interrupted") notify("voiceFailed");
+    };
+    engine.speak(utterance);
+  } catch (error) {
+    console.error("Speech output failed", error);
+    notify("voiceFailed");
+  }
+}
+get("readLast").addEventListener("click", () => speak(lastMessage.main));
+get("pairSpeak").addEventListener("click", () => {
+  // With translation on, the other person hears the message in their own language.
+  if (window.Translate) window.Translate.spokenFor("pair", lastMessage.pair).then(speak);
+  else speak(lastMessage.pair);
+});
+get("stopReading").addEventListener("click", stopSpeaking);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (recording) stopRecording(true);
+    try { window.speechSynthesis?.pause(); } catch { /* Native TTS continues unless bridge supports stop. */ }
+  } else {
+    try { window.speechSynthesis?.resume(); } catch { /* Ignore unsupported WebView TTS. */ }
+  }
+});
+window.addEventListener("pagehide", () => {
+  if (recording) stopRecording(true);
+  stopSpeaking();
+});
+
+function updateMicrophones() {
+  const main = get("mainMic");
+  const mainActive = recording?.target === "main";
+  const pairActive = recording?.target === "pair";
+  main.setAttribute("aria-pressed", String(mainActive));
+  main.dataset.label = mainActive ? "stopDictation" : "startDictation";
+  main.setAttribute("aria-label", copy[language][main.dataset.label]);
+  get("pairMic").setAttribute("aria-pressed", String(pairActive));
+  setText("pairMicTitle", pairActive ? "stopDictation" : "startDictation");
+  setText("micStatus", mainActive ? recording.status : "micIdle");
+  document.body.classList.toggle("listening", Boolean(recording));
+  window.Social?.syncMic(recording?.target === "remote");
+}
+
+// Decorative waveform shown on the speech screen (animates while listening).
+(function buildWave() {
+  const wave = get("wave");
+  const heights = [10, 16, 24, 14, 30, 20, 36, 26, 18, 34, 22, 12, 28, 38, 24, 16, 32, 20, 12, 26, 18, 30, 14, 22, 10];
+  heights.forEach((h, i) => {
+    const bar = document.createElement("i");
+    bar.style.setProperty("--h", `${h}px`);
+    bar.style.setProperty("--d", `${(i % 7) * -0.13}s`);
+    wave.append(bar);
+  });
+})();
+
+function stopRecording(discard = false) {
+  if (!recording) return;
+  const current = recording;
+  if (discard) {
+    recording = null;
+    updateMicrophones();
+  }
+  try {
+    if (discard) current.recognition.abort();
+    else current.recognition.stop();
+  } catch {
+    if (recording === current) {
+      recording = null;
+      updateMicrophones();
+    }
+  }
+}
+
+async function toggleDictation(target) {
+  if (recording?.target === target) return stopRecording();
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) return notify("recognitionUnavailable");
+
+  stopRecording(true);
+  let recognition;
+  try {
+    recognition = new Recognition();
+  } catch {
+    return notify("recognitionUnavailable");
+  }
+  const speechLanguage = get("speechLanguage").value;
+  recognition.lang = speechLanguage === "auto" ? locales[language] : (locales[speechLanguage] || locales[language]);
+  // With translation on, listen in the language of whoever is speaking.
+  const translatedLocale = window.Translate?.dictationLocale(target, speaker);
+  if (translatedLocale) recognition.lang = translatedLocale;
+  if (!navigator.onLine) {
+    // Newer Chromium speech APIs can request on-device recognition.
+    if (!("processLocally" in recognition)) return notify("offlineRecognitionUnsupported");
+    try {
+      recognition.processLocally = true;
+    } catch {
+      return notify("offlineRecognitionUnsupported");
+    }
+  }
+  recognition.interimResults = false;
+  recognition.continuous = false;
+  const current = { recognition, target, status: "micStarting" };
+  const messageSpeaker = speaker;
+  recording = current;
+  updateMicrophones();
+
+  recognition.onstart = () => {
+    if (recording !== current) return;
+    current.status = "micListening";
+    updateMicrophones();
+  };
+  recognition.onresult = (event) => {
+    if (recording !== current) return;
+    const text = event.results[0][0].transcript.trim();
+    if (!text) return;
+    if (target === "remote") { window.Social?.dictated(text); return; }
+    addMessage(target, text, target === "main" ? "message" : messageSpeaker);
+    if (target === "main") {
+      const preview = get("lastTranscript");
+      preview.textContent = text;
+      preview.hidden = false;
+    }
+  };
+  recognition.onerror = ({ error }) => {
+    if (recording !== current || error === "aborted") return;
+    if (error === "not-allowed" || error === "service-not-allowed") notify("micPermission");
+    else notify(error === "no-speech" ? "noSpeech" : "recognitionFailed");
+  };
+  recognition.onend = () => {
+    if (recording !== current) return;
+    recording = null;
+    updateMicrophones();
+  };
+  try {
+    recognition.start();
+  } catch {
+    recording = null;
+    updateMicrophones();
+    notify("recognitionFailed");
+  }
+}
+
+get("mainMic").addEventListener("click", () => toggleDictation("main"));
+get("pairMic").addEventListener("click", () => toggleDictation("pair"));
+get("testMic").addEventListener("click", async (event) => {
+  // Ask the APK bridge for Android's microphone permission when that method exists.
+  // The actual speech-to-text path below still uses SpeechRecognition; recording APIs alone do not transcribe audio.
+  try {
+    if (window.AndroidAPI && typeof window.AndroidAPI.requestPermission === "function") {
+      window.AndroidAPI.requestPermission("android.permission.RECORD_AUDIO", "masahatMicPermission");
+    }
+  } catch (error) { console.warn("Android microphone permission request failed", error); }
+  if (!navigator.mediaDevices?.getUserMedia) return setText("testMicStatus", "micUnavailable");
+  const button = event.currentTarget;
+  button.disabled = true;
+  setText("testMicStatus", "micTesting");
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((track) => track.stop());
+    setText("testMicStatus", "micTestPassed");
+  } catch (error) {
+    setText("testMicStatus",
+      error.name === "NotAllowedError" || error.name === "SecurityError"
+        ? "micPermission" : "micTestFailed");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+const offlineBanner = get("offlineBanner");
+const offlineHelp = get("offlineHelp");
+function updateNetworkStatus() {
+  // navigator.onLine is a connectivity hint; actual speech support is checked separately.
+  const offline = navigator.onLine === false;
+  offlineBanner.classList.toggle("visible", offline);
+  get("netPill").classList.toggle("off", offline);
+  setText("netText", offline ? "offlineStatus" : "online");
+  if (offline && recording) stopRecording(true);
+}
+window.addEventListener("offline", updateNetworkStatus);
+window.addEventListener("online", updateNetworkStatus);
+get("offlineHelpButton").addEventListener("click", () => offlineHelp.showModal());
+get("settingsHelp").addEventListener("click", () => { settings.close(); offlineHelp.showModal(); });
+get("closeOfflineHelp").addEventListener("click", () => offlineHelp.close());
+updateNetworkStatus();
+
+translatePage();
+  </script>
+  <script src="translate.js"></script>
+  <script src="social.js"></script>
+  <script src="profile.js"></script>
+  <script>
+    (function () {
+      const box = document.getElementById("autoRead");
+      if (!box) return;
+      box.checked = preferenceStore.read("autoRead", "false") === "true";
+      box.addEventListener("change", () => preferenceStore.write("autoRead", box.checked));
+    })();
+  </script>
+</body>
+</html>

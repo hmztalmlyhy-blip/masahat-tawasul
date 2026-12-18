@@ -1,0 +1,101 @@
+/* Friends + remote chat. Uses the design tokens defined in index.html. */
+.friends-screen { width: min(100%, 640px); margin-inline: auto; animation: enter .2s ease-out; }
+.soc-card { padding: 16px; display: grid; gap: 12px; }
+.soc-card h2, .soc-form h2 { font-size: 1.0625rem; font-weight: 700; }
+.soc-form { display: grid; gap: 12px; }
+.soc-form input, .soc-card input, .soc-field input { width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--canvas); }
+.soc-form input:focus, .soc-card input:focus { outline: 0; border-color: var(--accent); }
+.soc-phone { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; }
+.soc-field { display: grid; gap: 5px; }
+.soc-field > span { color: var(--muted); font-size: .8125rem; font-weight: 600; }
+.soc-code { text-align: center; font-size: 1.25rem; letter-spacing: .12em; font-weight: 700; }
+.soc-links { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.soc-link { border: 0; background: none; color: var(--accent); font-weight: 700; padding: 6px 2px; }
+.soc-status { min-height: 1.4em; }
+.soc-status:empty { display: none; }
+
+.soc-list { display: grid; gap: 14px; }
+.soc-profile { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.soc-who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.soc-who strong { font-size: 1.0625rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soc-who small { color: var(--muted); }
+.soc-avatar { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--wash); color: var(--accent); font-weight: 700; font-size: 1.0625rem; }
+.soc-avatar.big { width: 52px; height: 52px; font-size: 1.25rem; }
+
+.soc-rows { list-style: none; margin: 0; padding: 0; }
+.soc-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.soc-row:first-child { border-top: 0; }
+.soc-row-body { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 0; border: 0; background: none; text-align: start; }
+button.soc-row-body { cursor: pointer; }
+.soc-row-body strong { font-size: .9375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soc-row-body small { color: var(--muted); font-size: .8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soc-dot { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--accent); }
+.soc-btn { flex: none; min-height: 38px; padding: 6px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: transparent; color: var(--ink); font-size: .8125rem; font-weight: 700; }
+.soc-btn.accept { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.soc-btn.danger { border-color: color-mix(in srgb, var(--danger) 50%, var(--line)); color: var(--danger); }
+.soc-btn:hover { background: var(--wash); }
+.soc-btn.accept:hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+
+.nav-icon { position: relative; display: grid; }
+.nav-badge { position: absolute; top: -2px; inset-inline-end: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 2px var(--surface); }
+.setting-row .secondary { width: 100%; }
+
+/* ---- Chat ---- */
+.soc-chat-head { flex-wrap: wrap; gap: 8px; }
+.soc-chat-head h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soc-chat-head .icon-button { width: 40px; height: 40px; border-radius: 12px; }
+.soc-chat-head .soc-avatar { width: 36px; height: 36px; font-size: .9375rem; }
+[dir="ltr"] .soc-back .icon { transform: scaleX(-1); }
+.soc-log { height: clamp(280px, 48vh, 480px); }
+.soc-msg { display: grid; gap: 2px; max-width: min(84%, 420px); padding: 9px 13px 5px; border-radius: 16px; }
+.soc-msg.theirs { align-self: flex-end; background: var(--raised); border-end-end-radius: 5px; }
+.soc-msg.mine { align-self: flex-start; background: var(--accent); color: var(--on-accent); border-end-start-radius: 5px; }
+[dir="ltr"] .soc-msg.theirs { align-self: flex-start; border-end-end-radius: 16px; border-end-start-radius: 5px; }
+[dir="ltr"] .soc-msg.mine { align-self: flex-end; border-end-start-radius: 16px; border-end-end-radius: 5px; }
+.soc-text { font-size: var(--message-size); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.soc-meta { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: .6875rem; opacity: .75; }
+.soc-speak { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--accent); opacity: 1; }
+.soc-speak .icon { width: 17px; height: 17px; }
+.soc-voice { display: flex; align-items: center; gap: 10px; min-width: 180px; padding-block: 2px; }
+.soc-play { display: grid; flex: none; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.soc-msg.mine .soc-play { background: var(--on-accent); color: var(--accent); }
+.soc-play .icon { width: 18px; height: 18px; fill: currentColor; stroke: none; }
+.soc-wavebar { flex: 1; height: 20px; min-width: 60px; background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 7px); opacity: .45; -webkit-mask: linear-gradient(90deg, #000 0, #000 100%); }
+.soc-play.playing + .soc-wavebar { opacity: .95; animation: socbar 1s linear infinite; }
+@keyframes socbar { to { background-position: 14px 0; } }
+.soc-dur { font-size: .8125rem; font-variant-numeric: tabular-nums; }
+
+.soc-composer { align-items: center; }
+.soc-tool { flex: none; width: 46px; height: 46px; border-radius: 14px; }
+.soc-tool[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.soc-composer .primary { padding-inline: 14px; }
+.soc-composer input { min-width: 0; }
+.soc-recbar { align-items: center; justify-content: space-between; }
+.soc-recinfo { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: .875rem; white-space: nowrap; }
+.soc-recdot { width: 11px; height: 11px; border-radius: 50%; background: var(--danger); animation: socblink 1s ease-in-out infinite; }
+@keyframes socblink { 50% { opacity: .25; } }
+
+@media (max-width: 420px) {
+  .soc-phone { grid-template-columns: 96px minmax(0, 1fr); }
+}
+
+.soc-remove { color: var(--danger); }
+.soc-remove-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.soc-chat-head .icon-button.soc-remove.armed { width: auto; padding-inline: 12px; gap: 6px; display: inline-flex; align-items: center; border-color: var(--danger); font-size: .8125rem; font-weight: 700; }
+.soc-remove.armed .soc-remove-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; }
+
+/* Personal information */
+.topbar-end { display: flex; align-items: center; gap: 10px; }
+.profile-chip { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; overflow: hidden; border: 1.5px solid var(--line); border-radius: 50%; background: var(--wash); color: var(--accent); font-weight: 700; font-size: 1rem; cursor: pointer; }
+.profile-chip img, .prof-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.profile-chip .icon { width: 20px; height: 20px; }
+.profile-chip[aria-current="page"] { border-color: var(--accent); }
+.prof-form textarea, .prof-form select { width: 100%; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; }
+.prof-form select { min-height: 48px; padding-block: 0; }
+.prof-form textarea { resize: vertical; min-height: 84px; }
+.prof-form textarea:focus, .prof-form select:focus { outline: 0; border-color: var(--accent); }
+.prof-photo { display: flex; align-items: center; gap: 16px; }
+.prof-avatar { display: grid; flex: none; place-items: center; width: 84px; height: 84px; overflow: hidden; border-radius: 50%; background: var(--wash); color: var(--accent); font-size: 2rem; font-weight: 700; }
+.prof-avatar .icon { width: 36px; height: 36px; }
+.prof-photo-actions { display: grid; gap: 2px; justify-items: start; }
+.prof-note { font-size: .8125rem; }

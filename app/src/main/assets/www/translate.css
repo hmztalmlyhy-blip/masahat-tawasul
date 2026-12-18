@@ -1,0 +1,10 @@
+/* Translation: the translated line under a message, and the settings controls. */
+.tr-line { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px dashed color-mix(in srgb, currentColor 28%, transparent); font-size: .92em; line-height: 1.6; }
+.tr-tag { display: inline-block; margin-inline-end: 6px; padding: 0 7px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-size: .6875rem; font-weight: 700; vertical-align: 1px; }
+.tr-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tr-line.pending .tr-text, .tr-line.failed .tr-text { opacity: .7; font-style: italic; }
+.tr-line.failed { cursor: pointer; }
+.tr-heading { margin-top: 8px; }
+.tr-note { margin: 0; padding: 10px 2px 2px; font-size: .8125rem; line-height: 1.65; }
+.tr-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tr-pair select { width: 100%; }
